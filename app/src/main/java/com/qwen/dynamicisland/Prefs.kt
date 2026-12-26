@@ -28,4 +28,8 @@ class Prefs(context: Context) {
     var scale: Float
         get() = sp.getFloat("scale", 1f)
         set(v) = sp.edit().putFloat("scale", v).apply()
+
+    /** Масштаб с учётом ширины экрана: самый широкий островок (360 dp) должен помещаться с полями. */
+    fun fittedScale(screenWidthDp: Int): Float =
+        minOf(scale, (screenWidthDp - 16) / 360f)
 }

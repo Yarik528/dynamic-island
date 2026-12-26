@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -584,30 +585,45 @@ private fun TimerRing(fraction: Float, size: Dp) {
 @Composable
 private fun SeekBar(fraction: Float, enabled: Boolean, onSeek: (Float) -> Unit) {
     var drag by remember { mutableStateOf<Float?>(null) }
+    // Без этого обработчики жестов помнят длительность первого трека
+    val seek by rememberUpdatedState(onSeek)
     val f = (drag ?: fraction).coerceIn(0f, 1f)
     val dragModifier = if (enabled) {
         Modifier
             .pointerInput(Unit) {
-                detectTapGestures { off -> onSeek((off.x / size.width).coerceIn(0f, 1f)) }
+                detectTapGestures { off ->
+                    seek(seekFraction(off.x, size.width, SeekThumbRadius.toPx()))
+                }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
-                    onDragStart = { off -> drag = (off.x / size.width).coerceIn(0f, 1f) },
-                    onDragEnd = { drag?.let(onSeek); drag = null },
+                    onDragStart = { off -> drag = seekFraction(off.x, size.width, SeekThumbRadius.toPx()) },
+                    onDragEnd = { drag?.let(seek); drag = null },
                     onDragCancel = { drag = null },
-                    onHorizontalDrag = { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f) }
+                    onHorizontalDrag = { change, _ ->
+                        drag = seekFraction(change.position.x, size.width, SeekThumbRadius.toPx())
+                    }
                 )
             }
     } else Modifier
 
     Canvas(Modifier.fillMaxWidth().height(16.dp).then(dragModifier)) {
         val y = size.height / 2f
-        val endX = size.width * f
-        drawLine(IslandColors.Track, Offset(0f, y), Offset(size.width, y), strokeWidth = 5f, cap = StrokeCap.Round)
-        drawLine(IslandColors.Accent, Offset(0f, y), Offset(endX, y), strokeWidth = 5f, cap = StrokeCap.Round)
-        drawCircle(Color.White, radius = 6f, center = Offset(endX, y))
+        val radius = SeekThumbRadius.toPx()
+        val line = 4.dp.toPx()
+        val startX = radius
+        val stopX = size.width - radius
+        val x = startX + (stopX - startX) * f
+        drawLine(IslandColors.Track, Offset(startX, y), Offset(stopX, y), strokeWidth = line, cap = StrokeCap.Round)
+        drawLine(IslandColors.Accent, Offset(startX, y), Offset(x, y), strokeWidth = line, cap = StrokeCap.Round)
+        drawCircle(Color.White, radius = radius, center = Offset(x, y))
     }
 }
+
+private val SeekThumbRadius = 6.dp
+
+private fun seekFraction(x: Float, width: Int, radius: Float): Float =
+    ((x - radius) / (width - 2 * radius)).coerceIn(0f, 1f)
 
 @Composable
 private fun CircleButton(icon: ImageVector, onClick: () -> Unit) {

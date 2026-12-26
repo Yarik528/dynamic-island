@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.BatteryManager
@@ -18,7 +19,11 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -67,6 +72,9 @@ class IslandService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedState
     private var heightSpring: SpringAnimation? = null
     private var batteryReceiver: BroadcastReceiver? = null
 
+    /** Один и тот же масштаб для окна и для его содержимого. */
+    private val uiScale = mutableFloatStateOf(1f)
+
     override fun onCreate() {
         super.onCreate()
         savedStateController.performRestore(null)
@@ -80,8 +88,9 @@ class IslandService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedState
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         val density = resources.displayMetrics.density
-        widthHolder.value = IslandState.Idle.widthDp * prefs.scale * density
-        heightHolder.value = IslandState.Idle.heightDp * prefs.scale * density
+        uiScale.floatValue = prefs.fittedScale(resources.configuration.screenWidthDp)
+        widthHolder.value = IslandState.Idle.widthDp * uiScale.floatValue * density
+        heightHolder.value = IslandState.Idle.heightDp * uiScale.floatValue * density
 
         params = WindowManager.LayoutParams(
             widthHolder.value.toInt().coerceAtLeast(1),
@@ -105,8 +114,12 @@ class IslandService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedState
 
         val composeView = ComposeView(this).apply {
             setContent {
-                IslandTheme {
-                    IslandRoot(controller)
+                // fontScale = 1: окно фиксированного размера, крупный системный шрифт обрезался бы
+                val scaled = Density(LocalDensity.current.density * uiScale.floatValue, fontScale = 1f)
+                CompositionLocalProvider(LocalDensity provides scaled) {
+                    IslandTheme {
+                        IslandRoot(controller)
+                    }
                 }
             }
         }
@@ -140,15 +153,13 @@ class IslandService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedState
 
         controller.start()
         scope.launch {
-            controller.state.collect { st ->
-                animateSize(st.widthDp * prefs.scale, st.heightDp * prefs.scale)
-            }
+            controller.state.collect { st -> resizeTo(st) }
         }
         scope.launch {
             IslandBus.settingsChanged.collect {
                 params.y = (prefs.offsetYdp * resources.displayMetrics.density).toInt()
-                val st = controller.state.value
-                animateSize(st.widthDp * prefs.scale, st.heightDp * prefs.scale)
+                runCatching { windowManager.updateViewLayout(rootView, params) }
+                resizeTo(controller.state.value)
             }
         }
 
@@ -166,6 +177,17 @@ class IslandService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedState
                 runCatching { windowManager.updateViewLayout(rootView, params) }
             }
         }
+
+    private fun resizeTo(st: IslandState) {
+        val k = prefs.fittedScale(resources.configuration.screenWidthDp)
+        uiScale.floatValue = k
+        animateSize(st.widthDp * k, st.heightDp * k)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (::controller.isInitialized) resizeTo(controller.state.value)
+    }
 
     private fun animateSize(widthDp: Float, heightDp: Float) {
         val density = resources.displayMetrics.density
