@@ -169,8 +169,8 @@ class IslandService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedState
 
     private fun animateSize(widthDp: Float, heightDp: Float) {
         val density = resources.displayMetrics.density
-        widthSpring?.animateTo(widthDp * density)
-        heightSpring?.animateTo(heightDp * density)
+        widthSpring?.animateToFinalPosition(widthDp * density)
+        heightSpring?.animateToFinalPosition(heightDp * density)
     }
 
     private fun registerBatteryReceiver() {

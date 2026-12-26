@@ -2,6 +2,7 @@ package com.qwen.dynamicisland.ui
 
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -120,13 +121,12 @@ fun IslandRoot(controller: IslandController) {
             transitionSpec = {
                 if (targetState is IslandState.Notif) {
                     (slideInVertically(tween(260)) { -it } + fadeIn(tween(260))) togetherWith
-                        fadeOut(tween(120))
+                        fadeOut(tween(120)) using SizeTransform(clip = false)
                 } else {
                     (fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.9f)) togetherWith
-                        fadeOut(tween(120))
+                        fadeOut(tween(120)) using SizeTransform(clip = false)
                 }
             },
-            sizeTransform = null,
             contentAlignment = Alignment.Center,
             label = "island"
         ) { st ->
