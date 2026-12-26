@@ -36,7 +36,7 @@ sealed interface IslandState {
 
     data object Dashboard : IslandState {
         override val widthDp = 360f
-        override val heightDp = 236f
+        override val heightDp = 184f
     }
 
     data object TimerDone : IslandState {

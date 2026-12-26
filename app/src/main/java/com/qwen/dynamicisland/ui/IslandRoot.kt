@@ -28,6 +28,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -95,50 +96,53 @@ fun IslandRoot(controller: IslandController) {
     val state by controller.state.collectAsState()
     var dragTotal by remember { mutableFloatStateOf(0f) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(50))
-            .background(Color.Black)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragStart = { dragTotal = 0f },
-                    onVerticalDrag = { _, dy -> dragTotal += dy },
-                    onDragEnd = { if (dragTotal < -50f) controller.collapse() },
-                    onDragCancel = { dragTotal = 0f }
-                )
-            }
-            .combinedClickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = { controller.tap() },
-                onLongClick = { controller.longPress() }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        AnimatedContent(
-            targetState = state,
-            transitionSpec = {
-                if (targetState is IslandState.Notif) {
-                    (slideInVertically(tween(260)) { -it } + fadeIn(tween(260))) togetherWith
-                        fadeOut(tween(120)) using SizeTransform(clip = false)
-                } else {
-                    (fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.9f)) togetherWith
-                        fadeOut(tween(120)) using SizeTransform(clip = false)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val corner = minOf(maxHeight / 2, 36.dp)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(corner))
+                .background(Color.Black)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragStart = { dragTotal = 0f },
+                        onVerticalDrag = { _, dy -> dragTotal += dy },
+                        onDragEnd = { if (dragTotal < -50f) controller.collapse() },
+                        onDragCancel = { dragTotal = 0f }
+                    )
                 }
-            },
-            contentAlignment = Alignment.Center,
-            label = "island"
-        ) { st ->
-            when (st) {
-                IslandState.Idle -> IdleContent()
-                IslandState.Music -> MusicCompactContent()
-                is IslandState.Charging -> ChargingContent(st.level)
-                is IslandState.Notif -> NotifContent(st.info)
-                IslandState.TimerCompact -> TimerCompactContent(controller)
-                IslandState.Player -> PlayerContent(controller)
-                IslandState.Dashboard -> DashboardContent(controller)
-                IslandState.TimerDone -> TimerDoneContent()
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = { controller.tap() },
+                    onLongClick = { controller.longPress() }
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = state,
+                transitionSpec = {
+                    if (targetState is IslandState.Notif) {
+                        (slideInVertically(tween(260)) { -it } + fadeIn(tween(260))) togetherWith
+                            fadeOut(tween(120)) using SizeTransform(clip = false)
+                    } else {
+                        (fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.9f)) togetherWith
+                            fadeOut(tween(120)) using SizeTransform(clip = false)
+                    }
+                },
+                contentAlignment = Alignment.Center,
+                label = "island"
+            ) { st ->
+                when (st) {
+                    IslandState.Idle -> IdleContent()
+                    IslandState.Music -> MusicCompactContent()
+                    is IslandState.Charging -> ChargingContent(st.level)
+                    is IslandState.Notif -> NotifContent(st.info)
+                    IslandState.TimerCompact -> TimerCompactContent(controller)
+                    IslandState.Player -> PlayerContent(controller)
+                    IslandState.Dashboard -> DashboardContent(controller)
+                    IslandState.TimerDone -> TimerDoneContent()
+                }
             }
         }
     }
@@ -298,7 +302,7 @@ private fun PlayerContent(controller: IslandController) {
     }
     Column(
         Modifier.fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -369,7 +373,7 @@ private fun DashboardContent(controller: IslandController) {
 
     Column(
         Modifier.fillMaxSize().padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

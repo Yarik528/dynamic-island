@@ -114,7 +114,10 @@ class IslandListenerService : NotificationListenerService() {
         val ps = c.playbackState
         val title = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)
             ?: md?.getString(android.media.MediaMetadata.METADATA_KEY_DISPLAY_TITLE)
-            ?: "Без названия"
+            ?: runCatching {
+                val pm = packageManager
+                pm.getApplicationLabel(pm.getApplicationInfo(c.packageName, 0)).toString()
+            }.getOrDefault("Без названия")
         val artist = md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)
             ?: md?.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
             ?: ""
